@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mini Planner de Tarefas</title>
+    <style>
+      /* ====== ESTILO BÁSICO (CSS) ====== */
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: #f4f5f7;
+        color: #222;
+      }
+
+      .app {
+        max-width: 600px;
+        margin: 40px auto;
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+      }
+
+      .subtitle {
+        margin: 0 0 20px;
+        font-size: 14px;
+        color: #666;
+      }
+
+      .form-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .form-row input[type="text"],
+      .form-row input[type="date"] {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #ddd;
+        font-size: 14px;
+        flex: 1;
+      }
+
+      .form-row input[type="date"] {
+        max-width: 160px;
+      }
+
+      button {
+        border: none;
+        border-radius: 10px;
+        padding: 10px 16px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        transition: transform 0.05s ease, box-shadow 0.05s ease;
+      }
+
+      button:active {
+        transform: translateY(1px);
+        box-shadow: none;
+      }
+
+      .btn-primary {
+        background: #222;
+        color: #fff;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+      }
+
+      .btn-danger {
+        background: #f44336;
+        color: #fff;
+      }
+
+      .filters {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 12px 0 16px;
+        font-size: 13px;
+      }
+
+      .filters select {
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+        font-size: 13px;
+      }
+
+      .tasks-empty {
+        font-size: 14px;
+        color: #888;
+        text-align: center;
+        padding: 24px 0;
+      }
+
+      .task-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .task-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #fafafa;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        border: 1px solid #eee;
+      }
+
+      .task-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 75%;
+      }
+
+      .task-left input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+      }
+
+      .task-title {
+        font-size: 14px;
+        word-break: break-word;
+      }
+
+      .task-title.done {
+        text-decoration: line-through;
+        color: #999;
+      }
+
+      .task-date {
+        font-size: 11px;
+        color: #999;
+        margin-top: 2px;
+      }
+
+      .task-meta {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .footer {
+        margin-top: 16px;
+        font-size: 11px;
+        color: #aaa;
+        text-align: right;
+      }
+
+      @media (max-width: 480px) {
+        .app {
+          margin: 20px 12px;
+          padding: 16px;
+        }
+
+        .form-row {
+          flex-direction: column;
+        }
+
+        .form-row input[type="date"] {
+          max-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <!-- ====== HEADER ====== -->
+      <header>
+        <h1>Mini Planner de Tarefas</h1>
+        <p class="subtitle">
+          Anote o que é importante hoje, marque como concluído e mantenha tudo
+          sob controle.
+        </p>
+      </header>
+
+      <!-- ====== FORMULÁRIO NOVA TAREFA ====== -->
+      <section aria-label="Adicionar nova tarefa">
+        <div class="form-row">
+          <input
+            type="text"
+            id="taskTitle"
+            placeholder="O que você precisa fazer?"
+          />
+          <input type="date" id="taskDate" />
+          <button class="btn-primary" id="addTaskBtn">Adicionar</button>
+        </div>
+      </section>
+
+      <!-- ====== FILTROS ====== -->
+      <section class="filters" aria-label="Filtros de tarefas">
+        <span id="tasksCounter">0 tarefas</span>
+        <div>
+          <label for="filterSelect">Mostrar:</label>
+          <select id="filterSelect">
+            <option value="all">Todas</option>
+            <option value="pending">Pendentes</option>
+            <option value="done">Concluídas</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- ====== LISTA DE TAREFAS ====== -->
+      <section aria-label="Lista de tarefas">
+        <ul class="task-list" id="taskList"></ul>
+        <div class="tasks-empty" id="emptyState">
+          Nenhuma tarefa ainda. Comece adicionando uma acima. ✨
+        </div>
+      </section>
+
+      <div class="footer">Feito com foco e café ☕</div>
+    </div>
+
+    <!-- ====== SCRIPT JAVASCRIPT ====== -->
+    <script>
+      // Estado simples em memória
+      let tasks = [];
+      let currentFilter = "all"; // all | pending | done
+      let nextId = 1;
+
+      const taskTitleInput = document.getElementById("taskTitle");
+      const taskDateInput = document.getElementById("taskDate");
+      const addTaskBtn = document.getElementById("addTaskBtn");
+      const taskListEl = document.getElementById("taskList");
+      const emptyStateEl = document.getElementById("emptyState");
+      const filterSelect = document.getElementById("filterSelect");
+      const tasksCounterEl = document.getElementById("tasksCounter");
+
+      // Adiciona listeners
+      addTaskBtn.addEventListener("click", addTask);
+      taskTitleInput.addEventListener("keypress", function (e) {
+        if (e.key === "Enter") {
+          addTask();
+        }
+      });
+
+      filterSelect.addEventListener("change", function () {
+        currentFilter = this.value;
+        renderTasks();
+      });
+
+      function addTask() {
+        const title = taskTitleInput.value.trim();
+        const date = taskDateInput.value;
+
+        if (!title) {
+          alert("Digite uma tarefa antes de adicionar.");
+          return;
+        }
+
+        const newTask = {
+          id: nextId++,
+          title,
+          date: date || null,
+          done: false,
+        };
+
+        tasks.push(newTask);
+        taskTitleInput.value = "";
+        taskDateInput.value = "";
+        renderTasks();
+      }
+
+      function toggleTaskDone(id) {
+        tasks = tasks.map((task) =>
+          task.id === id ? { ...task, done: !task.done } : task
+        );
+        renderTasks();
+      }
+
+      function deleteTask(id) {
+        if (!confirm("Tem certeza que deseja remover esta tarefa?")) return;
+        tasks = tasks.filter((task) => task.id !== id);
+        renderTasks();
+      }
+
+      function getFilteredTasks() {
+        if (currentFilter === "pending") {
+          return tasks.filter((t) => !t.done);
+        }
+        if (currentFilter === "done") {
+          return tasks.filter((t) => t.done);
+        }
+        return tasks;
+      }
+
+      function renderTasks() {
+        const filteredTasks = getFilteredTasks();
+        taskListEl.innerHTML = "";
+
+        // Atualiza contador
+        tasksCounterEl.textContent =
+          tasks.length === 1 ? "1 tarefa" : `${tasks.length} tarefas`;
+
+        if (filteredTasks.length === 0) {
+          emptyStateEl.style.display = "block";
+          return;
+        } else {
+          emptyStateEl.style.display = "none";
+        }
+
+        filteredTasks.forEach((task) => {
+          const li = document.createElement("li");
+          li.className = "task-item";
+
+          const leftDiv = document.createElement("div");
+          leftDiv.className = "task-left";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = task.done;
+          checkbox.addEventListener("change", () => toggleTaskDone(task.id));
+
+          const metaDiv = document.createElement("div");
+          metaDiv.className = "task-meta";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "task-title" + (task.done ? " done" : "");
+          titleSpan.textContent = task.title;
+
+          metaDiv.appendChild(titleSpan);
+
+          if (task.date) {
+            const dateSpan = document.createElement("span");
+            dateSpan.className = "task-date";
+
+            // Formatação simples só para exibir
+            dateSpan.textContent = `Prazo: ${task.date}`;
+            metaDiv.appendChild(dateSpan);
+          }
+
+          leftDiv.appendChild(checkbox);
+          leftDiv.appendChild(metaDiv);
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.className = "btn-danger";
+          deleteBtn.textContent = "Remover";
+          deleteBtn.addEventListener("click", () => deleteTask(task.id));
+
+          li.appendChild(leftDiv);
+          li.appendChild(deleteBtn);
+
+          taskListEl.appendChild(li);
+        });
+      }
+
+      // Render inicial
+      renderTasks();
+    </script>
+  </body>
+</html>
